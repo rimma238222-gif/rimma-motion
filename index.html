@@ -1,0 +1,49 @@
+ <!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RIMMA — Управляй реальностью</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101014;color:#eee;font-family:Georgia,serif;text-align:center}
+main{max-width:480px;margin:auto;padding:16px}
+h1{font-size:23px;font-weight:normal;letter-spacing:2px}
+video{width:100%;max-height:70vh;object-fit:contain;touch-action:none;display:block}
+input{width:100%;accent-color:silver}
+p{font-size:14px;color:#bbb}
+</style>
+</head>
+<body>
+<main>
+<h1>НЕ ЛИСТАЙ.<br>УПРАВЛЯЙ РЕАЛЬНОСТЬЮ.</h1>
+<video id="v" src="VID_20261224_233830_482.mp4" playsinline muted preload="auto"></video>
+<input id="s" type="range" min="0" max="1000" value="0">
+<p>Проведи пальцем по изображению влево или обратно.</p>
+<p>RIMMA AI CREATOR</p>
+</main>
+<script>
+const v=document.getElementById('v');
+const s=document.getElementById('s');
+let start=0,time=0,drag=false;
+function seek(t){
+if(!Number.isFinite(v.duration))return;
+v.currentTime=Math.max(0,Math.min(v.duration-0.01,t));
+s.value=v.currentTime/v.duration*1000;
+}
+v.addEventListener('pointerdown',e=>{
+v.pause();
+start=e.clientX;
+time=v.currentTime;
+drag=true;
+v.setPointerCapture(e.pointerId);
+});
+v.addEventListener('pointermove',e=>{
+if(drag)seek(time+(start-e.clientX)/v.clientWidth*v.duration);
+});
+v.addEventListener('pointerup',()=>drag=false);
+v.addEventListener('pointercancel',()=>drag=false);
+s.addEventListener('input',()=>seek(s.value/1000*v.duration));
+</script>
+</body>
+</html>
