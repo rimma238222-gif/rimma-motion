@@ -3,47 +3,110 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RIMMA — Управляй реальностью</title>
+<title>RIMMA — Motion Experience</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#101014;color:#eee;font-family:Georgia,serif;text-align:center}
-main{max-width:480px;margin:auto;padding:16px}
-h1{font-size:23px;font-weight:normal;letter-spacing:2px}
-video{width:100%;max-height:70vh;object-fit:contain;touch-action:none;display:block}
-input{width:100%;accent-color:silver}
+body{margin:0;background:#101014;color:#eee;text-align:center;font-family:Georgia,serif}
+main{max-width:480px;margin:auto;padding:12px}
+h1{font-size:21px;font-weight:normal;letter-spacing:2px}
+canvas{display:block;width:100%;height:auto;max-height:76vh;object-fit:contain;touch-action:none;user-select:none;-webkit-user-select:none}
 p{font-size:14px;color:#bbb}
+video{position:fixed;left:-10000px;width:1px;height:1px}
+button{background:#ddd;color:#111;border:0;padding:12px 24px;border-radius:4px}
 </style>
 </head>
 <body>
 <main>
 <h1>НЕ ЛИСТАЙ.<br>УПРАВЛЯЙ РЕАЛЬНОСТЬЮ.</h1>
-<video id="v" src="VID_20261224_233830_482.mp4" playsinline muted preload="auto"></video>
-<input id="s" type="range" min="0" max="1000" value="0">
-<p>Проведи пальцем по изображению влево или обратно.</p>
+<canvas id="c" width="360" height="640"></canvas>
+<p id="status">Подготовка анимации…</p>
+<button id="retry" hidden>Повторить загрузку</button>
 <p>RIMMA AI CREATOR</p>
 </main>
+<video id="v" muted playsinline preload="auto" src="VID_20261224_233830_482.mp4"></video>
 <script>
 const v=document.getElementById('v');
-const s=document.getElementById('s');
-let start=0,time=0,drag=false;
-function seek(t){
-if(!Number.isFinite(v.duration))return;
-v.currentTime=Math.max(0,Math.min(v.duration-0.01,t));
-s.value=v.currentTime/v.duration*1000;
+const c=document.getElementById('c');
+const ctx=c.getContext('2d');
+const status=document.getElementById('status');
+const retry=document.getElementById('retry');
+const frames=[];
+const N=96;
+let pos=0,start=0,base=0;
+let dragging=false,ready=false;
+
+function waitEvent(name,action){
+return new Promise((resolve,reject)=>{
+const timer=setTimeout(()=>{
+cleanup();
+reject(new Error('Timeout'));
+},15000);
+function cleanup(){
+clearTimeout(timer);
+v.removeEventListener(name,done);
+v.removeEventListener('error',fail);
 }
-v.addEventListener('pointerdown',e=>{
+function done(){cleanup();resolve()}
+function fail(){cleanup();reject(new Error('Video error'))}
+v.addEventListener(name,done);
+v.addEventListener('error',fail);
+if(action)action();
+});
+}
+
+async function prepare(){
+try{
+if(v.readyState<2)await waitEvent('loadeddata');
 v.pause();
+if(!Number.isFinite(v.duration)||v.duration<=0)throw new Error('Duration');
+c.width=360;
+c.height=Math.round(360*v.videoHeight/v.videoWidth);
+for(let i=0;i<N;i++){
+const t=i/(N-1)*Math.max(0,v.duration-0.08);
+if(Math.abs(v.currentTime-t)>0.001){
+await waitEvent('seeked',()=>v.currentTime=t);
+}
+const f=document.createElement('canvas');
+f.width=c.width;
+f.height=c.height;
+f.getContext('2d').drawImage(v,0,0,f.width,f.height);
+frames.push(f);
+if(i===0)ctx.drawImage(f,0,0);
+status.textContent='Подготовка '+Math.round((i+1)/N*100)+'%';
+await new Promise(r=>setTimeout(r,0));
+}
+ready=true;
+status.textContent='Потяни ткань пальцем влево';
+show(0);
+}catch(e){
+status.textContent='Не удалось подготовить кадры.';
+retry.hidden=false;
+}
+}
+
+function show(n){
+pos=Math.max(0,Math.min(frames.length-1,Math.round(n)));
+if(frames[pos])ctx.drawImage(frames[pos],0,0);
+}
+
+c.addEventListener('pointerdown',e=>{
+if(!ready)return;
+dragging=true;
 start=e.clientX;
-time=v.currentTime;
-drag=true;
-v.setPointerCapture(e.pointerId);
+base=pos;
+c.setPointerCapture(e.pointerId);
 });
-v.addEventListener('pointermove',e=>{
-if(drag)seek(time+(start-e.clientX)/v.clientWidth*v.duration);
+
+c.addEventListener('pointermove',e=>{
+if(!dragging)return;
+show(base+(start-e.clientX)/c.clientWidth*(N-1));
 });
-v.addEventListener('pointerup',()=>drag=false);
-v.addEventListener('pointercancel',()=>drag=false);
-s.addEventListener('input',()=>seek(s.value/1000*v.duration));
+
+c.addEventListener('pointerup',()=>dragging=false);
+c.addEventListener('pointercancel',()=>dragging=false);
+c.addEventListener('lostpointercapture',()=>dragging=false);
+retry.onclick=()=>location.reload();
+prepare();
 </script>
 </body>
 </html>
