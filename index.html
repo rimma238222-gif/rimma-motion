@@ -1,27 +1,34 @@
- <!DOCTYPE html>
+
+<!DOCTYPE html>
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RIMMA — Motion Experience</title>
+<title>RIMMA — Interactive Fashion</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#101014;color:#eee;text-align:center;font-family:Georgia,serif}
 main{max-width:480px;margin:auto;padding:12px}
-h1{font-size:21px;font-weight:normal;letter-spacing:2px}
+h1{font-size:21px;font-weight:normal;letter-spacing:3px}
 canvas{display:block;width:100%;height:auto;max-height:76vh;object-fit:contain;touch-action:none;user-select:none;-webkit-user-select:none}
-p{font-size:14px;color:#bbb}
+#status{min-height:60px;font-size:17px;letter-spacing:2px;white-space:pre-line}
+.brand{font-size:11px;letter-spacing:4px;color:#aaa}
 video{position:fixed;left:-10000px;width:1px;height:1px}
 button{background:#ddd;color:#111;border:0;padding:12px 24px;border-radius:4px}
+.invite{animation:appear 1s ease both}
+@keyframes appear{
+from{opacity:0;transform:translateY(8px)}
+to{opacity:1;transform:translateY(0)}
+}
 </style>
 </head>
 <body>
 <main>
-<h1>НЕ ЛИСТАЙ.<br>УПРАВЛЯЙ РЕАЛЬНОСТЬЮ.</h1>
+<h1 id="headline">НЕ ЛИСТАЙ.</h1>
 <canvas id="c" width="360" height="640"></canvas>
 <p id="status">Подготовка анимации…</p>
 <button id="retry" hidden>Повторить загрузку</button>
-<p>RIMMA AI CREATOR</p>
+<p class="brand">RIMMA AI CREATOR</p>
 </main>
 <video id="v" muted playsinline preload="auto" src="VID_20261224_233830_482.mp4"></video>
 <script>
@@ -29,6 +36,7 @@ const v=document.getElementById('v');
 const c=document.getElementById('c');
 const ctx=c.getContext('2d');
 const status=document.getElementById('status');
+const headline=document.getElementById('headline');
 const retry=document.getElementById('retry');
 const frames=[];
 const N=96;
@@ -75,9 +83,7 @@ if(i===0)ctx.drawImage(f,0,0);
 status.textContent='Подготовка '+Math.round((i+1)/N*100)+'%';
 await new Promise(r=>setTimeout(r,0));
 }
-ready=true;
-status.textContent='Потяни ткань пальцем влево';
-show(0);
+intro();
 }catch(e){
 status.textContent='Не удалось подготовить кадры.';
 retry.hidden=false;
@@ -89,22 +95,62 @@ pos=Math.max(0,Math.min(frames.length-1,Math.round(n)));
 if(frames[pos])ctx.drawImage(frames[pos],0,0);
 }
 
+function intro(){
+ready=false;
+show(0);
+status.textContent='';
+const stop=Math.round((N-1)*0.25);
+setTimeout(()=>{
+let begin=null;
+function animate(now){
+if(begin===null)begin=now;
+const p=Math.min(1,(now-begin)/2000);
+const ease=p*p*(3-2*p);
+show(stop*ease);
+if(p<1){
+requestAnimationFrame(animate);
+}else{
+ready=true;
+status.textContent='А ТЕПЕРЬ — ТЫ.\n← Потяни ткань';
+status.classList.add('invite');
+}
+}
+requestAnimationFrame(animate);
+},500);
+}
+
 c.addEventListener('pointerdown',e=>{
-if(!ready)return;
+if(!ready||dragging)return;
 dragging=true;
 start=e.clientX;
 base=pos;
+status.classList.remove('invite');
+status.textContent='';
 c.setPointerCapture(e.pointerId);
 });
 
 c.addEventListener('pointermove',e=>{
 if(!dragging)return;
 show(base+(start-e.clientX)/c.clientWidth*(N-1));
+if(pos>=N-2){
+headline.textContent='УПРАВЛЯЙ РЕАЛЬНОСТЬЮ.';
+status.textContent='ТВОЙ МИР. ТВОИ ПРАВИЛА.';
+}else{
+headline.textContent='НЕ ЛИСТАЙ.';
+status.textContent='';
+}
 });
 
-c.addEventListener('pointerup',()=>dragging=false);
-c.addEventListener('pointercancel',()=>dragging=false);
-c.addEventListener('lostpointercapture',()=>dragging=false);
+function finish(){
+if(!dragging)return;
+dragging=false;
+if(pos<N-2){
+status.textContent='← Потяни дальше';
+}
+}
+c.addEventListener('pointerup',finish);
+c.addEventListener('pointercancel',finish);
+c.addEventListener('lostpointercapture',finish);
 retry.onclick=()=>location.reload();
 prepare();
 </script>
